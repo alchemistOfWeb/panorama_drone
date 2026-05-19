@@ -1,122 +1,185 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useState } from 'react'
 
-function App() {
-  const [count, setCount] = useState(0)
+import socket from './api/socket'
+
+import LiveMap from './components/LiveMap'
+import StatusIndicators from './components/StatusIndicators'
+import StitchedImage from './components/StitchedImage'
+import TaskProgress from './components/TaskProgress'
+import TelemetryPanel from './components/TelemetryPanel'
+
+export default function App() {
+  const [telemetry, setTelemetry] = useState({
+    lat: 40.1772,
+    lng: 44.5035,
+    altitude: 0,
+    speed: 0,
+    heading: 0,
+  })
+
+  const [clearTrigger, setClearTrigger] = useState(0)
+
+  const [drawingEnabled, setDrawingEnabled] = useState(false)
+
+  const [status, setStatus] = useState({
+    drone: false,
+    camera: false,
+    gps: false,
+  })
+
+  const [progress, setProgress] = useState(0)
+
+  const [image, setImage] = useState(null)
+
+  // Selected rectangle coordinates
+  const [flightArea, setFlightArea] = useState(null)
+
+  // Flight settings
+  const [missionSettings, setMissionSettings] = useState({
+    altitude: 30,
+    overlap: 70,
+    speed: 5,
+  })
+
+  useEffect(() => {
+    socket.on('telemetry', setTelemetry)
+    socket.on('status', setStatus)
+    socket.on('progress', setProgress)
+    socket.on('stitched_image', setImage)
+
+    return () => {
+      socket.off('telemetry')
+      socket.off('status')
+      socket.off('progress')
+      socket.off('stitched_image')
+    }
+  }, [])
+
+  // Send mission data to backend
+  const calculateFlightPath = async () => {
+    if (!flightArea) return
+
+    const payload = {
+      area: flightArea,
+      settings: missionSettings,
+    }
+
+    await fetch('http://localhost:8000/calculate-flight-path', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+  }
+
+  // Remove selected area
+  const clearFlightArea = () => {
+    setFlightArea(null)
+    setClearTrigger(prev => prev + 1)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="container-fluid p-3">
+      <div className="row g-3">
+        <div className="col-12">
+          <StatusIndicators status={status} />
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        <div className="col-lg-3">
+          <TelemetryPanel telemetry={telemetry} />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        <div className="col-lg-6">
+          <LiveMap
+            telemetry={telemetry}
+            drawingEnabled={drawingEnabled}
+            flightArea={flightArea}
+            setFlightArea={setFlightArea}
+          />
+        </div>
+
+        <div className="col-lg-3 d-flex flex-column gap-3">
+          <TaskProgress progress={progress} />
+
+          <div className="card">
+            <div className="card-body d-flex flex-column gap-2">
+              <h5>Mission</h5>
+
+              <input
+                type="number"
+                className="form-control"
+                placeholder="Altitude"
+                value={missionSettings.altitude}
+                onChange={(e) =>
+                  setMissionSettings({
+                    ...missionSettings,
+                    altitude: Number(e.target.value),
+                  })
+                }
+              />
+
+              <input
+                type="number"
+                className="form-control"
+                placeholder="Overlap"
+                value={missionSettings.overlap}
+                onChange={(e) =>
+                  setMissionSettings({
+                    ...missionSettings,
+                    overlap: Number(e.target.value),
+                  })
+                }
+              />
+
+              <input
+                type="number"
+                className="form-control"
+                placeholder="Speed"
+                value={missionSettings.speed}
+                onChange={(e) =>
+                  setMissionSettings({
+                    ...missionSettings,
+                    speed: Number(e.target.value),
+                  })
+                }
+              />
+
+              <button
+                className="btn btn-success"
+                onClick={calculateFlightPath}
+              >
+                Calculate Flight Path
+              </button>
+              <button
+                className={
+                  drawingEnabled
+                    ? 'btn btn-warning'
+                    : 'btn btn-primary'
+                }
+                onClick={() => {
+                  setDrawingEnabled(prev => !prev)
+                }}
+              >
+                {drawingEnabled
+                  ? 'Disable Drawing'
+                  : 'Enable Drawing'}
+              </button>
+
+              <button
+                className="btn btn-danger"
+                onClick={clearFlightArea}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12">
+          <StitchedImage image={image} />
+        </div>
+      </div>
+    </div>
   )
 }
-
-export default App
