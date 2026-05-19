@@ -1,9 +1,10 @@
 from fastapi import FastAPI
-from app.api.ws import router as ws_router
+
+from app.api.planner import router as planner_router
 
 app = FastAPI()
 
-app.include_router(ws_router)
+app.include_router(planner_router)
 
 
 @app.get("/health")
