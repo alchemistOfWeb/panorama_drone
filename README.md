@@ -64,3 +64,19 @@ docker run -p 8080:80 drone_frontend_prod
 * bootstrap — UI
 
 
+
+
+Формат для прямоугольника по которому строится план полета
+```json
+flightArea = {
+  northEast: {
+    lat: 40.178,
+    lng: 44.504,
+  },
+
+  southWest: {
+    lat: 40.176,
+    lng: 44.501,
+  },
+}
+```
