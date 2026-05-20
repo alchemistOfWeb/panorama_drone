@@ -1,5 +1,4 @@
 import math
-
 from app.schemas import FlightPlanRequest
 from app.schemas import FlightPoint
 from app.schemas import FlightPlanResponse

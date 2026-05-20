@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import socket from './api/socket'
 
 import LiveMap from './components/LiveMap'
 import StatusIndicators from './components/StatusIndicators'
@@ -52,24 +51,54 @@ export default function App() {
 
   const [picturePoints, setPicturePoints] = useState([])
 
+  const [missionId, setMissionId] = useState(null)
+
+  const [missionStatus, setMissionStatus] = useState('idle')
+
+  const [panoramaUrl, setPanoramaUrl] = useState(null)
+
+  
 
   useEffect(() => {
-    socket.on('telemetry', setTelemetry)
-    socket.on('status', setStatus)
-    socket.on('progress', setProgress)
-    socket.on('stitched_image', setImage)
+    const ws = new WebSocket(
+      'ws://localhost:8000/ws'
+    )
+    ws.onopen = () => {
+      console.log('WS connected')
+    }
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data)
+
+      console.log('WS event:', data)
+
+      if (data.type === 'mission_started') {
+        setMissionStatus('started')
+      }
+
+      if (data.type === 'mission_completed') {
+        setMissionStatus('completed')
+
+        setPanoramaUrl(
+          `http://localhost:8000${data.panoramaUrl}`
+        )
+      }
+    }
+    ws.onclose = () => {
+      console.log('WS disconnected')
+    }
 
     return () => {
-      socket.off('telemetry')
-      socket.off('status')
-      socket.off('progress')
-      socket.off('stitched_image')
+      ws.close()
     }
   }, [])
 
   // Send mission data to backend
   const calculateFlightPath = async () => {
     if (!flightArea) return
+
+    setPanoramaUrl(null)
+
 
     const payload = {
       flightArea: [
@@ -124,17 +153,67 @@ export default function App() {
 
     const data = await response.json()
 
-    console.log(data)
+    console.log('flightPlan:', data)
 
     setWaypoints(data.waypoints || [])
 
     setPicturePoints(data.picturePoints || [])
+
+    const missionResponse = await fetch(
+      'http://localhost:8000/missions/',
+      {
+        method: 'POST',
+
+        headers: {
+          'Content-Type': 'application/json',
+        },
+
+        body: JSON.stringify({
+          flightPlan: {
+            waypoints:
+              data.waypoints || [],
+
+            picturePoints:
+              data.picturePoints || [],
+          },
+        }),
+      }
+    )
+    const missionData = await missionResponse.json()
+
+    console.log('mission:', missionData)
+
+    setMissionId(missionData.id)
+
+    setMissionStatus(missionData.status)
+  }
+
+  const startMission = async () => {
+    if (!missionId) {
+      return
+    }
+
+    const response = await fetch(
+      `http://localhost:8000/missions/${missionId}/start`,
+      {
+        method: 'POST',
+      }
+    )
+
+    const data = await response.json()
+
+    console.log(data)
   }
 
   // Remove selected area
   const clearFlightArea = () => {
     setFlightArea(null)
     setClearTrigger(prev => prev + 1)
+    setWaypoints([])
+    setPicturePoints([])
+    setMissionId(null)
+    setMissionStatus('idle')
+    setPanoramaUrl(null)
   }
 
   return (
@@ -277,6 +356,24 @@ export default function App() {
                 Calculate Flight Path
               </button>
               <button
+                className="btn btn-primary"
+                disabled={!missionId}
+                onClick={startMission}
+              >
+                Start Mission
+              </button>
+              <div className="mt-2">
+                <strong>Status:</strong>{' '}
+                {missionStatus}
+              </div>
+
+              {missionId && (
+                <div>
+                  <strong>Mission ID:</strong>{' '}
+                  {missionId}
+                </div>
+              )}
+              <button
                 className={
                   drawingEnabled
                     ? 'btn btn-warning'
@@ -306,7 +403,7 @@ export default function App() {
         </div>
 
         <div className="col-12">
-          <StitchedImage image={image} />
+          <StitchedImage panoramaUrl={panoramaUrl} />
         </div>
       </div>
     </div>

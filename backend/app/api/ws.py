@@ -2,26 +2,34 @@ from fastapi import APIRouter
 from fastapi import WebSocket
 from fastapi import WebSocketDisconnect
 
-router = APIRouter(prefix="/ws")
+router = APIRouter()
+
+connections = []
 
 
-@router.websocket("/planner")
-async def planner_socket(websocket: WebSocket):
+@router.websocket('/ws')
+async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
+
+    connections.append(websocket)
 
     try:
         while True:
-            data = await websocket.receive_json()
-
-            print(data)
-
-            await websocket.send_json({
-                "type": "planner_result",
-                "waypoints": [
-                    {"lat": 40.0, "lng": 44.0},
-                    {"lat": 40.1, "lng": 44.1},
-                ]
-            })
+            await websocket.receive_text()
 
     except WebSocketDisconnect:
-        print("client disconnected")
+        connections.remove(websocket)
+
+
+async def broadcast(data: dict):
+    dead = []
+
+    for connection in connections:
+        try:
+            await connection.send_json(data)
+
+        except Exception:
+            dead.append(connection)
+
+    for connection in dead:
+        connections.remove(connection)

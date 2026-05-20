@@ -1,12 +1,18 @@
-export default function StitchedImage({ image }) {
+export default function StitchedImage({
+  panoramaUrl,
+}) {
   return (
-    <div className="card h-100">
+    <div className="card">
       <div className="card-body">
         <h5>Panorama</h5>
 
-        {image && (
+        {!panoramaUrl && (
+          <div>No panorama yet</div>
+        )}
+
+        {panoramaUrl && (
           <img
-            src={image}
+            src={panoramaUrl}
             alt="panorama"
             className="img-fluid"
           />

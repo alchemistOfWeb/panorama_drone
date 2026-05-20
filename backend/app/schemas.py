@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-
+from uuid import UUID
 
 class Point(BaseModel):
     lat: float
@@ -26,3 +26,17 @@ class FlightPoint(BaseModel):
 class FlightPlanResponse(BaseModel):
     waypoints: list[FlightPoint]
     picturePoints: list[FlightPoint]
+
+
+
+
+class CreateMissionRequest(BaseModel):
+    flightPlan: FlightPlanResponse
+
+
+class Mission(BaseModel):
+    id: UUID
+
+    flightPlan: FlightPlanResponse
+
+    status: str = 'created'
