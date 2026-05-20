@@ -7,6 +7,7 @@ import StatusIndicators from './components/StatusIndicators'
 import StitchedImage from './components/StitchedImage'
 import TaskProgress from './components/TaskProgress'
 import TelemetryPanel from './components/TelemetryPanel'
+import WaypointList from './components/WaypointList'
 
 export default function App() {
   const [telemetry, setTelemetry] = useState({
@@ -35,11 +36,22 @@ export default function App() {
   const [flightArea, setFlightArea] = useState(null)
 
   // Flight settings
+  // ADD:
+  // altitude: 30,
+  // overlap: 70,
+  // speed: 5,
   const [missionSettings, setMissionSettings] = useState({
-    altitude: 30,
-    overlap: 70,
-    speed: 5,
+    hfov: 84,
+    vfov: 63,
+    horizontalOverlap: 0.7,
+    verticalOverlap: 0.6,
+    height: 80,
   })
+
+  const [waypoints, setWaypoints] = useState([])
+
+  const [picturePoints, setPicturePoints] = useState([])
+
 
   useEffect(() => {
     socket.on('telemetry', setTelemetry)
@@ -60,17 +72,63 @@ export default function App() {
     if (!flightArea) return
 
     const payload = {
-      area: flightArea,
-      settings: missionSettings,
+      flightArea: [
+        {
+          lat: flightArea.northEast.lat,
+          lng: flightArea.southWest.lng,
+        },
+
+        {
+          lat: flightArea.northEast.lat,
+          lng: flightArea.northEast.lng,
+        },
+
+        {
+          lat: flightArea.southWest.lat,
+          lng: flightArea.northEast.lng,
+        },
+
+        {
+          lat: flightArea.southWest.lat,
+          lng: flightArea.southWest.lng,
+        },
+      ],
+
+      hfov: missionSettings.hfov,
+
+      vfov: missionSettings.vfov,
+
+      horizontalOverlap:
+        missionSettings.horizontalOverlap,
+
+      verticalOverlap:
+        missionSettings.verticalOverlap,
+
+      height: missionSettings.height,
     }
 
-    await fetch('http://localhost:8000/calculate-flight-path', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
+    console.log(payload)
+
+    const response = await fetch(
+      'http://localhost:8000/planner/build',
+      {
+        method: 'POST',
+
+        headers: {
+          'Content-Type': 'application/json',
+        },
+
+        body: JSON.stringify(payload),
+      }
+    )
+
+    const data = await response.json()
+
+    console.log(data)
+
+    setWaypoints(data.waypoints || [])
+
+    setPicturePoints(data.picturePoints || [])
   }
 
   // Remove selected area
@@ -96,6 +154,8 @@ export default function App() {
             drawingEnabled={drawingEnabled}
             flightArea={flightArea}
             setFlightArea={setFlightArea}
+            waypoints={waypoints}
+            picturePoints={picturePoints}
           />
         </div>
 
@@ -105,45 +165,110 @@ export default function App() {
           <div className="card">
             <div className="card-body d-flex flex-column gap-2">
               <h5>Mission</h5>
+              <div>
+                <label className="form-label">
+                  HFOV
+                </label>
 
-              <input
-                type="number"
-                className="form-control"
-                placeholder="Altitude"
-                value={missionSettings.altitude}
-                onChange={(e) =>
-                  setMissionSettings({
-                    ...missionSettings,
-                    altitude: Number(e.target.value),
-                  })
-                }
-              />
+                <input
+                  type="number"
+                  className="form-control"
+                  value={missionSettings.hfov}
+                  onChange={(e) =>
+                    setMissionSettings({
+                      ...missionSettings,
 
-              <input
-                type="number"
-                className="form-control"
-                placeholder="Overlap"
-                value={missionSettings.overlap}
-                onChange={(e) =>
-                  setMissionSettings({
-                    ...missionSettings,
-                    overlap: Number(e.target.value),
-                  })
-                }
-              />
+                      hfov: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
 
-              <input
-                type="number"
-                className="form-control"
-                placeholder="Speed"
-                value={missionSettings.speed}
-                onChange={(e) =>
-                  setMissionSettings({
-                    ...missionSettings,
-                    speed: Number(e.target.value),
-                  })
-                }
-              />
+              <div>
+                <label className="form-label">
+                  VFOV
+                </label>
+
+                <input
+                  type="number"
+                  className="form-control"
+                  value={missionSettings.vfov}
+                  onChange={(e) =>
+                    setMissionSettings({
+                      ...missionSettings,
+
+                      vfov: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="form-label">
+                  Horizontal Overlap
+                </label>
+
+                <input
+                  type="number"
+                  step="0.1"
+                  className="form-control"
+                  value={
+                    missionSettings.horizontalOverlap
+                  }
+                  onChange={(e) =>
+                    setMissionSettings({
+                      ...missionSettings,
+
+                      horizontalOverlap: Number(
+                        e.target.value
+                      ),
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="form-label">
+                  Vertical Overlap
+                </label>
+
+                <input
+                  type="number"
+                  step="0.1"
+                  className="form-control"
+                  value={
+                    missionSettings.verticalOverlap
+                  }
+                  onChange={(e) =>
+                    setMissionSettings({
+                      ...missionSettings,
+
+                      verticalOverlap: Number(
+                        e.target.value
+                      ),
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="form-label">
+                  Height
+                </label>
+
+                <input
+                  type="number"
+                  className="form-control"
+                  value={missionSettings.height}
+                  onChange={(e) =>
+                    setMissionSettings({
+                      ...missionSettings,
+
+                      height: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
 
               <button
                 className="btn btn-success"
@@ -174,6 +299,10 @@ export default function App() {
               </button>
             </div>
           </div>
+          <WaypointList
+            waypoints={waypoints}
+            picturePoints={picturePoints}
+          />
         </div>
 
         <div className="col-12">

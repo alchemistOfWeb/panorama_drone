@@ -2,12 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 
 import L from 'leaflet'
 
+// import {
+//   MapContainer,
+//   Rectangle,
+//   TileLayer,
+//   useMap,
+// } from 'react-leaflet'
 import {
+  CircleMarker,
   MapContainer,
+  Polyline,
   Rectangle,
   TileLayer,
   useMap,
 } from 'react-leaflet'
+
+
+
 
 function RectangleDrawer({
   drawingEnabled,
@@ -154,6 +165,8 @@ export default function LiveMap({
   drawingEnabled,
   flightArea,
   setFlightArea,
+  waypoints = [],
+  picturePoints = []
 }) {
   return (
     <MapContainer
@@ -174,6 +187,43 @@ export default function LiveMap({
         flightArea={flightArea}
         setFlightArea={setFlightArea}
       />
+      {/* Flight path */}
+        {waypoints.length > 0 && (
+        <Polyline
+            positions={waypoints.map((point) => [
+            point.lat,
+            point.lng,
+            ])}
+            pathOptions={{
+            color: 'lime',
+            weight: 3,
+            }}
+        />
+        )}
+
+        {/* Waypoints */}
+        {waypoints.map((point, index) => (
+        <CircleMarker
+            key={index}
+            center={[point.lat, point.lng]}
+            radius={5}
+            pathOptions={{
+            color: 'lime',
+            }}
+        />
+        ))}
+
+        {/* Picture points */}
+        {picturePoints.map((point, index) => (
+        <CircleMarker
+            key={`picture-${index}`}
+            center={[point.lat, point.lng]}
+            radius={4}
+            pathOptions={{
+            color: 'orange',
+            }}
+        />
+        ))}
     </MapContainer>
   )
 }
